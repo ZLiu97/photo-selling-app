@@ -1,5 +1,5 @@
 import os
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, current_app
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from werkzeug.utils import secure_filename
@@ -79,6 +79,7 @@ def login():
 # ---------- PROTECTED ROUTES ----------
 ## ---------- USER ROUTES ----------
 @app.route('/users', methods=['GET'])
+@jwt_required()
 def list_users():
     users = User.query.all()
     return jsonify([
@@ -86,6 +87,7 @@ def list_users():
     ])
 
 @app.route('/users/<int:user_id>', methods=['DELETE'])
+@jwt_required()
 def delete_user(user_id):
     user = User.query.get(user_id)
     if not user:
@@ -93,6 +95,13 @@ def delete_user(user_id):
     db.session.delete(user)
     db.session.commit()
     return jsonify({'message': 'User deleted successfully'}), 200
+
+@app.route('/whoami', methods=['GET'])
+@jwt_required()
+def whoami():
+    user_id = get_jwt_identity()  # retrieves the identity from the token
+    user = User.query.get(int(user_id))
+    return jsonify({'id': user.id, 'username': user.username})
 
 ## ---------- PHOTO ROUTES ----------
 @app.route('/')
@@ -113,10 +122,15 @@ def add_photo():
         if file.filename == '':
             return jsonify({'error': 'No selected file'}), 400
         if allowed_file(file.filename):
+            # Save file to "static/uploads"
             filename = secure_filename(file.filename)
             filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
             file.save(filepath)
-            return jsonify({'filename': filename, 'url': f'/static/uploads/{filename}'}), 201
+            # Add record to DB
+            new_photo = Photo(title = filename, url = "/" + UPLOAD_FOLDER + f"/{filename}")
+            db.session.add(new_photo)
+            db.session.commit()
+            return jsonify(new_photo.to_dict()), 201
         else:
             return jsonify({'error': 'Invalid file type'}), 400
 
@@ -144,7 +158,13 @@ def delete_photo(photo_id):
     photo = Photo.query.get(photo_id)
     if not photo:
         return jsonify({'error': 'Photo not found'}), 404
-
+    
+    # Delete file from filesystem
+    file_path = os.path.join(current_app.root_path, photo.url.lstrip("/"))
+    if os.path.exists(file_path):
+        os.remove(file_path)
+    
+    # Delete from database
     db.session.delete(photo)
     db.session.commit()
     return jsonify({'message': f'Photo {photo_id} deleted successfully'}), 200
