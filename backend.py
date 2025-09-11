@@ -2,16 +2,19 @@ import os
 from flask import Flask, jsonify, request, current_app
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
+from flask_cors import CORS
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity
 
+HOME_ROUTE = "http://127.0.0.1:5000/"
 UPLOAD_FOLDER = 'static/uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
 
 # Initialize Flask app
 app = Flask(__name__)
+CORS(app)
 
 # Config
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
@@ -59,7 +62,7 @@ def register():
     user = User(username=username, password=password)
     db.session.add(user)
     db.session.commit()
-    return jsonify({'message': 'User registered successfully'}), 201
+    return jsonify({'msg': 'User registered successfully'}), 201
 
 @app.route('/login', methods=['POST'])
 def login():
@@ -127,7 +130,7 @@ def add_photo():
             filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
             file.save(filepath)
             # Add record to DB
-            new_photo = Photo(title = filename, url = "/" + UPLOAD_FOLDER + f"/{filename}")
+            new_photo = Photo(title = filename, url = HOME_ROUTE + UPLOAD_FOLDER + f"/{filename}")
             db.session.add(new_photo)
             db.session.commit()
             return jsonify(new_photo.to_dict()), 201
