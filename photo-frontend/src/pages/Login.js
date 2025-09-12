@@ -10,7 +10,8 @@ export default function Login({ onLogin }) {
     const data = await login(username, password);
     if (data.access_token) {
       localStorage.setItem("token", data.access_token);
-      onLogin();
+      localStorage.setItem("username", data.username);
+      onLogin(data.username);
     } else {
       alert("Login failed");
     }
